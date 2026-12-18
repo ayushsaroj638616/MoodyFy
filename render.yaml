@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: moodify-ai-service
+    runtime: docker
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: AI_MODEL_BACKEND
+        value: deepface
+      - key: ALLOWED_ORIGINS
+        value: "*"
+
+  - type: web
+    name: moodify-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 5000
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: moodify-ai-service
+          property: hostport
+      - key: CLIENT_URL
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
