@@ -1,25 +1,32 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 const ThemeContext = createContext(null);
+export const THEME_ORDER = ['snowy', 'dark', 'light'];
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('moodify_theme');
-    return saved === 'light' ? 'light' : 'dark';
+    return THEME_ORDER.includes(saved) ? saved : 'snowy';
   });
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
+    if (theme === 'snowy') {
+      root.classList.add('dark', 'snowy');
+    } else if (theme === 'dark') {
       root.classList.add('dark');
+      root.classList.remove('snowy');
     } else {
-      root.classList.remove('dark');
+      root.classList.remove('dark', 'snowy');
     }
     localStorage.setItem('moodify_theme', theme);
   }, [theme]);
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setTheme((prev) => {
+      const idx = THEME_ORDER.indexOf(prev);
+      return THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    });
   };
 
   return (

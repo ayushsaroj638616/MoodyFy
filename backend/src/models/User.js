@@ -23,7 +23,7 @@ const userSchema = new mongoose.Schema(
       },
       preferredGenres: { type: [String], default: ['Pop', 'Bollywood', 'Lo-fi', 'Indie'] },
       saveWebcamSnapshots: { type: Boolean, default: false },
-      theme: { type: String, enum: ['dark', 'light'], default: 'dark' },
+      theme: { type: String, enum: ['dark', 'light', 'snowy'], default: 'snowy' },
     },
     currentMood: { type: String, default: 'Neutral' },
     lastMoodUpdatedAt: { type: Date, default: null },

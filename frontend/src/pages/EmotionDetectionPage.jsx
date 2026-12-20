@@ -863,7 +863,7 @@ export default function EmotionDetectionPage() {
                 Recommended for your {result.mood} mood
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Ranked from our 10,850+ song catalog matching your preferred languages and biometric mood profile.
+                Ranked from our 10 Lakh+ song catalog matching your preferred languages and biometric mood profile.
               </p>
             </div>
             <button

@@ -155,7 +155,8 @@ export default function ProfileSettingsPage() {
               onChange={(e) => setSelectedTheme(e.target.value)}
               className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#121428] px-4 py-2.5 text-sm outline-none"
             >
-              <option value="dark">Dark Mode (Recommended)</option>
+              <option value="snowy">Snowy Winter Mode (Frosted Ice)</option>
+              <option value="dark">Dark Mode</option>
               <option value="light">Light Mode</option>
             </select>
           </div>

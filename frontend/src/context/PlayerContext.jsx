@@ -3,13 +3,22 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
+import { pickVirtualDiscoveryTracks } from '../data/millionCatalog';
 
 const PlayerContext = createContext(null);
+
+export const SHUFFLE_MODES = [
+  { id: 'off', label: 'Linear', description: 'Original queue order' },
+  { id: 'smart', label: 'Smart Bag', description: 'Zero-repeat Fisher-Yates + artist/language spread' },
+  { id: 'harmonic', label: 'Harmonic BPM', description: 'Smooth tempo & energy flow transitions' },
+  { id: 'discovery', label: '10L+ Discovery', description: 'Endless cross-language mix from 10 Lakh+ songs' },
+];
 
 const MOOD_CHORDS = {
   Happy: [261.63, 329.63, 392.0, 523.25],
@@ -23,8 +32,90 @@ const MOOD_CHORDS = {
   Neutral: [220.0, 261.63, 329.63, 440.0],
 };
 
+function buildShuffleOrder(queue, currentIndex, mode, activeMood) {
+  const n = queue.length;
+  if (n <= 1) return [];
+
+  if (mode === 'off') {
+    const linear = [];
+    for (let offset = 1; offset < n; offset += 1) {
+      linear.push((currentIndex + offset) % n);
+    }
+    return linear;
+  }
+
+  const remaining = [];
+  for (let i = 0; i < n; i += 1) {
+    if (i !== currentIndex) remaining.push(i);
+  }
+
+  if (mode === 'harmonic') {
+    const ordered = [];
+    const unused = new Set(remaining);
+    let anchor = queue[currentIndex] || queue[0];
+    while (unused.size > 0) {
+      let bestIdx = null;
+      let bestCost = Infinity;
+      for (const idx of unused) {
+        const cand = queue[idx];
+        const bpmDiff = Math.abs((cand.tempo || 100) - (anchor?.tempo || 100)) / 35;
+        const energyDiff = Math.abs((cand.energy ?? 0.5) - (anchor?.energy ?? 0.5)) * 1.6;
+        const sameArtistPenalty = cand.artist && anchor?.artist && cand.artist === anchor.artist ? 0.85 : 0;
+        const jitter = Math.random() * 0.25;
+        const cost = bpmDiff + energyDiff + sameArtistPenalty + jitter;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestIdx = idx;
+        }
+      }
+      if (bestIdx === null) break;
+      ordered.push(bestIdx);
+      unused.delete(bestIdx);
+      anchor = queue[bestIdx];
+    }
+    return ordered;
+  }
+
+  // Smart Fisher-Yates shuffle + anti-repeat artist/language spacing + mood resonance
+  for (let i = remaining.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+  }
+
+  const spaced = [];
+  const pool = [...remaining];
+  let prevSong = queue[currentIndex] || null;
+
+  while (pool.length > 0) {
+    // Score top window to avoid consecutive same artist/language
+    const windowSize = Math.min(pool.length, 6);
+    let chosenPos = 0;
+    let bestScore = -999;
+
+    for (let k = 0; k < windowSize; k += 1) {
+      const cand = queue[pool[k]];
+      let sc = 0;
+      if (prevSong) {
+        if (cand.artist !== prevSong.artist) sc += 4;
+        if (cand.language !== prevSong.language) sc += 2.5;
+      }
+      if (activeMood && (cand.moodTags || []).includes(activeMood)) sc += 1.5;
+      if (sc > bestScore) {
+        bestScore = sc;
+        chosenPos = k;
+      }
+    }
+
+    const [pickedIdx] = pool.splice(chosenPos, 1);
+    spaced.push(pickedIdx);
+    prevSong = queue[pickedIdx];
+  }
+
+  return spaced;
+}
+
 export function PlayerProvider({ children }) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, preferences, isAuthenticated } = useAuth();
 
   const [queue, setQueue] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
@@ -34,7 +125,8 @@ export function PlayerProvider({ children }) {
   const [duration, setDuration] = useState(0);
   const [volume, setVolumeState] = useState(75);
   const [muted, setMuted] = useState(false);
-  const [shuffle, setShuffle] = useState(false);
+  const [shuffleMode, setShuffleModeState] = useState('smart'); // 'off' | 'smart' | 'harmonic' | 'discovery'
+  const [shuffleOrder, setShuffleOrder] = useState([]);
   const [repeat, setRepeat] = useState(false);
   const [playbackMode, setPlaybackMode] = useState('youtube'); // 'youtube' | 'synth'
   const [ytReady, setYtReady] = useState(false);
@@ -46,6 +138,9 @@ export function PlayerProvider({ children }) {
   const synthIntervalRef = useRef(null);
   const progressTimerRef = useRef(null);
   const playNextRef = useRef(null);
+  const playHistoryRef = useRef([]);
+
+  const shuffle = shuffleMode !== 'off';
 
   const stopSynth = useCallback(() => {
     if (synthIntervalRef.current) {
@@ -155,7 +250,6 @@ export function PlayerProvider({ children }) {
           }
         },
         onError: () => {
-          // Fallback cleanly to built-in Web Audio mood preview if video embedding is blocked
           setYtError(true);
           setPlaybackMode('synth');
         },
@@ -180,19 +274,39 @@ export function PlayerProvider({ children }) {
   );
 
   const playSong = useCallback(
-    (song, newQueue = null) => {
+    (song, newQueue = null, options = {}) => {
       if (!song) return;
       let targetQueue = queue;
+      let queueChanged = false;
       if (Array.isArray(newQueue) && newQueue.length > 0) {
+        queueChanged = newQueue !== queue;
         targetQueue = newQueue;
         setQueue(newQueue);
       } else if (!queue.some((s) => s._id === song._id)) {
+        queueChanged = true;
         targetQueue = [song, ...queue];
         setQueue(targetQueue);
       }
 
       const idx = targetQueue.findIndex((s) => s._id === song._id);
-      setCurrentIndex(idx >= 0 ? idx : 0);
+      const resolvedIdx = idx >= 0 ? idx : 0;
+
+      if (!options.fromHistory && currentIndex >= 0 && currentIndex !== resolvedIdx) {
+        playHistoryRef.current = [...playHistoryRef.current.slice(-40), currentIndex];
+      }
+
+      if (queueChanged) {
+        setShuffleOrder(buildShuffleOrder(targetQueue, resolvedIdx, shuffleMode, user?.currentMood));
+      } else {
+        setShuffleOrder((prev) => {
+          const filtered = prev.filter((i) => i !== resolvedIdx);
+          return filtered.length > 0
+            ? filtered
+            : buildShuffleOrder(targetQueue, resolvedIdx, shuffleMode, user?.currentMood);
+        });
+      }
+
+      setCurrentIndex(resolvedIdx);
       setCurrentSong(song);
       setCurrentTime(0);
       setDuration(song.durationSeconds || 210);
@@ -215,8 +329,56 @@ export function PlayerProvider({ children }) {
         startSynth(song);
       }
     },
-    [muted, playbackMode, queue, recordListeningHistory, startSynth, stopSynth, volume]
+    [
+      currentIndex,
+      muted,
+      playbackMode,
+      queue,
+      recordListeningHistory,
+      shuffleMode,
+      startSynth,
+      stopSynth,
+      user?.currentMood,
+      volume,
+    ]
   );
+
+  const reshuffleQueue = useCallback(
+    (overrideMode = null) => {
+      const mode = overrideMode || shuffleMode;
+      if (mode === 'discovery' && queue.length > 0) {
+        const fresh = pickVirtualDiscoveryTracks({
+          mood: user?.currentMood || currentSong?.moodTags?.[0] || 'Neutral',
+          preferredLanguages: preferences?.preferredLanguages || [],
+          count: 6,
+        }).filter((d) => !queue.some((q) => q._id === d._id));
+
+        if (fresh.length > 0) {
+          const expanded = [...queue, ...fresh];
+          setQueue(expanded);
+          setShuffleOrder(buildShuffleOrder(expanded, Math.max(0, currentIndex), mode, user?.currentMood));
+          return;
+        }
+      }
+      setShuffleOrder(buildShuffleOrder(queue, Math.max(0, currentIndex), mode, user?.currentMood));
+    },
+    [currentIndex, currentSong, preferences?.preferredLanguages, queue, shuffleMode, user?.currentMood]
+  );
+
+  const setShuffleMode = useCallback(
+    (nextMode) => {
+      setShuffleModeState(nextMode);
+      reshuffleQueue(nextMode);
+    },
+    [reshuffleQueue]
+  );
+
+  const cycleShuffleMode = useCallback(() => {
+    const idx = SHUFFLE_MODES.findIndex((m) => m.id === shuffleMode);
+    const next = SHUFFLE_MODES[(idx + 1) % SHUFFLE_MODES.length].id;
+    setShuffleMode(next);
+    return next;
+  }, [setShuffleMode, shuffleMode]);
 
   const togglePlay = useCallback(() => {
     if (!currentSong) return;
@@ -242,16 +404,51 @@ export function PlayerProvider({ children }) {
       playSong(currentSong, queue);
       return;
     }
-    let nextIdx;
-    if (shuffle && queue.length > 1) {
-      do {
-        nextIdx = Math.floor(Math.random() * queue.length);
-      } while (nextIdx === currentIndex);
-    } else {
-      nextIdx = (currentIndex + 1) % queue.length;
+
+    if (shuffleMode === 'off') {
+      const nextIdx = (currentIndex + 1) % queue.length;
+      playSong(queue[nextIdx], queue);
+      return;
     }
+
+    // Check remaining anti-repeat deck
+    if (shuffleOrder.length > 0) {
+      const nextIdx = shuffleOrder[0];
+      if (queue[nextIdx]) {
+        playSong(queue[nextIdx], queue);
+        return;
+      }
+    }
+
+    // Discovery mode: weave fresh tracks from the 10 Lakh+ catalog automatically!
+    if (shuffleMode === 'discovery') {
+      const discoveries = pickVirtualDiscoveryTracks({
+        mood: user?.currentMood || currentSong?.moodTags?.[0] || 'Neutral',
+        preferredLanguages: preferences?.preferredLanguages || [],
+        count: 6,
+      });
+      if (discoveries.length > 0) {
+        const merged = [...queue, ...discoveries];
+        playSong(discoveries[0], merged);
+        return;
+      }
+    }
+
+    const freshDeck = buildShuffleOrder(queue, currentIndex, shuffleMode, user?.currentMood);
+    const nextIdx = freshDeck.length > 0 ? freshDeck[0] : (currentIndex + 1) % queue.length;
+    setShuffleOrder(freshDeck.slice(1));
     playSong(queue[nextIdx], queue);
-  }, [currentIndex, currentSong, playSong, queue, repeat, shuffle]);
+  }, [
+    currentIndex,
+    currentSong,
+    playSong,
+    preferences?.preferredLanguages,
+    queue,
+    repeat,
+    shuffleMode,
+    shuffleOrder,
+    user?.currentMood,
+  ]);
 
   useEffect(() => {
     playNextRef.current = playNext;
@@ -266,9 +463,28 @@ export function PlayerProvider({ children }) {
       setCurrentTime(0);
       return;
     }
+    if (shuffleMode !== 'off' && playHistoryRef.current.length > 0) {
+      const prevIdx = playHistoryRef.current.pop();
+      if (queue[prevIdx]) {
+        playSong(queue[prevIdx], queue, { fromHistory: true });
+        return;
+      }
+    }
     const prevIdx = (currentIndex - 1 + queue.length) % queue.length;
-    playSong(queue[prevIdx], queue);
-  }, [currentIndex, currentTime, playbackMode, playSong, queue]);
+    playSong(queue[prevIdx], queue, { fromHistory: true });
+  }, [currentIndex, currentTime, playbackMode, playSong, queue, shuffleMode]);
+
+  const upcomingQueue = useMemo(() => {
+    if (!queue.length) return [];
+    if (shuffleOrder.length > 0) {
+      return shuffleOrder.map((idx) => queue[idx]).filter(Boolean);
+    }
+    const out = [];
+    for (let offset = 1; offset < queue.length; offset += 1) {
+      out.push(queue[(currentIndex + offset) % queue.length]);
+    }
+    return out;
+  }, [currentIndex, queue, shuffleOrder]);
 
   const seekTo = useCallback(
     (seconds) => {
@@ -361,7 +577,6 @@ export function PlayerProvider({ children }) {
     return () => clearInterval(progressTimerRef.current);
   }, [isPlaying, currentSong, playbackMode, ytError, duration]);
 
-  // Cleanup on unmount
   useEffect(() => () => stopSynth(), [stopSynth]);
 
   const updateSongInQueue = useCallback((songId, patch) => {
@@ -373,6 +588,7 @@ export function PlayerProvider({ children }) {
     <PlayerContext.Provider
       value={{
         queue,
+        upcomingQueue,
         currentSong,
         currentIndex,
         isPlaying,
@@ -381,6 +597,7 @@ export function PlayerProvider({ children }) {
         volume,
         muted,
         shuffle,
+        shuffleMode,
         repeat,
         playbackMode,
         ytError,
@@ -392,13 +609,15 @@ export function PlayerProvider({ children }) {
         seekTo,
         setVolume,
         toggleMute,
-        toggleShuffle: () => setShuffle((s) => !s),
+        setShuffleMode,
+        cycleShuffleMode,
+        reshuffleQueue,
+        toggleShuffle: () => setShuffleMode(shuffleMode === 'off' ? 'smart' : 'off'),
         toggleRepeat: () => setRepeat((r) => !r),
         switchPlaybackMode,
         updateSongInQueue,
       }}
     >
-      {/* Hidden persistent YouTube IFrame container */}
       <div className="fixed -left-[9999px] -top-[9999px] w-80 h-52 pointer-events-none opacity-0" aria-hidden="true">
         <div id="moodify-yt-player" />
       </div>

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ListMusic, Play, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Download, FileAudio, FileCode2, ListMusic, Play, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useToast } from '../context/ToastContext';
 import { ALL_MOOD_META, formatDuration } from '../constants/moods';
+import { downloadPlaylistBundle, downloadSongOffline } from '../utils/downloadUtils';
 import LoadingSpinner from '../components/LoadingSpinner';
 import MoodBadge from '../components/MoodBadge';
 
@@ -249,13 +250,48 @@ export default function PlaylistsPage() {
                 </div>
 
                 {selectedPlaylist.songs?.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => playSong(selectedPlaylist.songs[0], selectedPlaylist.songs)}
-                    className="btn-primary shrink-0"
-                  >
-                    <Play className="h-4 w-4" /> Play All
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => playSong(selectedPlaylist.songs[0], selectedPlaylist.songs)}
+                      className="btn-primary text-xs sm:text-sm"
+                    >
+                      <Play className="h-4 w-4" /> Play All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const file = downloadPlaylistBundle(selectedPlaylist, 'wav');
+                        if (file) showToast(`Downloaded playlist mix "${file}"`, 'success');
+                      }}
+                      className="btn-secondary text-xs"
+                      title="Download audio mixtape (.wav)"
+                    >
+                      <FileAudio className="h-3.5 w-3.5 text-cyan-400" /> Mix (.wav)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const file = downloadPlaylistBundle(selectedPlaylist, 'm3u');
+                        if (file) showToast(`Downloaded playlist "${file}"`, 'success');
+                      }}
+                      className="btn-secondary text-xs"
+                      title="Download standard player playlist (.m3u)"
+                    >
+                      <Download className="h-3.5 w-3.5 text-violet-400" /> .m3u
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const file = downloadPlaylistBundle(selectedPlaylist, 'json');
+                        if (file) showToast(`Exported "${file}"`, 'info');
+                      }}
+                      className="btn-secondary text-xs"
+                      title="Export JSON playlist backup"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5" /> .json
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -286,10 +322,22 @@ export default function PlaylistsPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <span className="text-xs tabular-nums text-slate-400">
                           {formatDuration(song.durationSeconds)}
                         </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const name = downloadSongOffline(song);
+                            if (name) showToast(`Downloaded "${name}"`, 'success');
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 opacity-80 group-hover:opacity-100"
+                          title="Download song (.wav)"
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {

@@ -12,6 +12,33 @@
   @apply bg-white/80 dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-lg dark:shadow-black/30;
 }
 
+html.snowy body {
+  background: radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.2), transparent 38%),
+    radial-gradient(circle at 82% 8%, rgba(165, 243, 252, 0.14), transparent 36%),
+    linear-gradient(165deg, #061326 0%, #0b1f3b 48%, #102a4c 100%) !important;
+  background-attachment: fixed;
+  color: #f0f9ff;
+}
+
+html.snowy .glass-panel {
+  background: linear-gradient(145deg, rgba(224, 242, 254, 0.11), rgba(186, 230, 253, 0.04));
+  border-color: rgba(186, 230, 253, 0.26);
+  box-shadow: 0 14px 38px rgba(3, 105, 161, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+html.snowy .gradient-text {
+  background-image: linear-gradient(90deg, #f0f9ff 0%, #7dd3fc 42%, #a5f3fc 75%, #c4b5fd 100%);
+}
+
+html.snowy .btn-primary {
+  background-image: linear-gradient(135deg, #0284c7 0%, #38bdf8 50%, #6366f1 100%);
+  box-shadow: 0 10px 26px rgba(56, 189, 248, 0.32);
+}
+
+html.snowy ::-webkit-scrollbar-thumb {
+  background: rgba(125, 211, 252, 0.45);
+}
+
 .gradient-text {
   @apply bg-gradient-to-r from-violet-500 via-fuchsia-500 to-blue-500 bg-clip-text text-transparent;
 }

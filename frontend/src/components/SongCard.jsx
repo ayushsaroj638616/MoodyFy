@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Heart, ListPlus, Pause, Play, ThumbsDown, ThumbsUp, Music2 } from 'lucide-react';
+import { Check, Download, Heart, ListPlus, Pause, Play, ThumbsDown, ThumbsUp, Music2 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { formatDuration } from '../constants/moods';
+import { downloadSongOffline, isSongDownloaded } from '../utils/downloadUtils';
 import AddToPlaylistModal from './AddToPlaylistModal';
 
 export default function SongCard({ song, queueList, currentMood, onSongUpdated }) {
@@ -13,6 +14,7 @@ export default function SongCard({ song, queueList, currentMood, onSongUpdated }
   const [playlistModalOpen, setPlaylistModalOpen] = useState(false);
   const [busyFav, setBusyFav] = useState(false);
   const [busyFeedback, setBusyFeedback] = useState(false);
+  const [downloaded, setDownloaded] = useState(() => isSongDownloaded(song._id));
 
   const isThisPlaying = currentSong?._id === song._id && isPlaying;
   const isThisCurrent = currentSong?._id === song._id;
@@ -59,6 +61,17 @@ export default function SongCard({ song, queueList, currentMood, onSongUpdated }
       showToast('Failed to save feedback', 'error');
     } finally {
       setBusyFeedback(false);
+    }
+  };
+
+  const handleDownload = (e) => {
+    e.stopPropagation();
+    const filename = downloadSongOffline(song);
+    if (filename) {
+      setDownloaded(true);
+      showToast(`Downloaded "${filename}"`, 'success');
+    } else {
+      showToast('Download failed', 'error');
     }
   };
 
@@ -161,6 +174,19 @@ export default function SongCard({ song, queueList, currentMood, onSongUpdated }
               }`}
             >
               <Heart className={`h-4 w-4 ${song.isFavourite ? 'fill-current' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              title={downloaded ? 'Downloaded offline (.wav) — click to download again' : 'Download song (.wav)'}
+              className={`p-1.5 rounded-lg transition-colors ${
+                downloaded
+                  ? 'text-cyan-400 bg-cyan-500/15'
+                  : 'text-slate-400 hover:text-cyan-400 hover:bg-white/5'
+              }`}
+              aria-label={`Download ${song.title}`}
+            >
+              {downloaded ? <Check className="h-4 w-4" /> : <Download className="h-4 w-4" />}
             </button>
             <button
               type="button"

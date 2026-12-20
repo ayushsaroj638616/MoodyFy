@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: 'Intelligent Music Engine',
-    desc: 'Maps mood, tempo, energy, language (Hindi, English, Punjabi, Haryanvi, Marathi, Devotional, Regional, Instrumental) and your feedback across 10,850+ tracks.',
+    desc: 'Maps mood, tempo, energy, language (Hindi, English, Punjabi, Haryanvi, Marathi, Devotional, Regional, Instrumental) and your feedback across 10 Lakh+ (1,010,850+) tracks.',
   },
   {
     icon: Disc3,
@@ -56,7 +56,7 @@ export default function LandingPage() {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070812] text-slate-900 dark:text-slate-100 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#070812] [.snowy_&]:bg-transparent text-slate-900 dark:text-slate-100 relative overflow-hidden">
       {/* Ambient gradient orbs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-violet-600/20 blur-3xl" />
@@ -75,10 +75,19 @@ export default function LandingPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={toggleTheme}
-            className="p-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-white/10 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 [.snowy_&]:border-sky-300/30 [.snowy_&]:bg-sky-400/10 hover:bg-white/10 transition-colors text-xs font-semibold"
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            {theme === 'snowy' ? (
+              <>
+                <span className="text-sky-300">❄️</span>
+                <span className="hidden sm:inline text-sky-100">Snowy</span>
+              </>
+            ) : theme === 'dark' ? (
+              <Moon className="h-4 w-4 text-violet-400" />
+            ) : (
+              <Sun className="h-4 w-4 text-amber-400" />
+            )}
           </button>
           <Link to="/detect" className="btn-secondary">
             <Camera className="h-4 w-4" />
@@ -110,8 +119,8 @@ export default function LandingPage() {
 
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
               Moodify combines real-time facial expression estimation with an intelligent multi-factor recommendation
-              engine. Scan your expression via webcam or pick a mood manually to unlock 10,850+ tracks across Hindi,
-              English, Punjabi, Haryanvi, Marathi, Devotional, Regional, and Instrumental soundtracks.
+              engine. Scan your expression via webcam or pick a mood manually to unlock 10 Lakh+ (1,010,850+) tracks
+              across Hindi, English, Punjabi, Haryanvi, Marathi, Devotional, Regional, and Instrumental soundtracks.
             </p>
 
             <div className="flex flex-wrap gap-3.5 pt-2">
@@ -125,7 +134,7 @@ export default function LandingPage() {
               </Link>
               <Link to="/recommendations" className="btn-secondary px-6 py-3 text-base">
                 <Music className="h-5 w-5" />
-                Browse 10,850+ Songs
+                Browse 10 Lakh+ Songs
               </Link>
             </div>
 

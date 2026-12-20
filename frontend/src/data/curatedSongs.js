@@ -1,4 +1,10 @@
 import { buildExpandedCatalog } from './expandedCatalog';
+import {
+  TOTAL_VIRTUAL_SONGS,
+  getMillionLanguageCounts,
+  materializeVirtualSongById,
+  queryVirtualCatalog,
+} from './millionCatalog';
 
 export const MOOD_PROFILE_MAP = {
   Happy: {
@@ -944,6 +950,11 @@ export const CURATED_SONGS = [
 
 export const CURATED_SONG_MAP = new Map(CURATED_SONGS.map((s) => [String(s._id), s]));
 
+export function resolveSongById(songId) {
+  const key = String(songId || '');
+  return CURATED_SONG_MAP.get(key) || materializeVirtualSongById(key) || null;
+}
+
 export const CATALOG_LANGUAGE_COUNTS = CURATED_SONGS.reduce(
   (acc, song) => {
     acc.All += 1;
@@ -952,6 +963,11 @@ export const CATALOG_LANGUAGE_COUNTS = CURATED_SONGS.reduce(
   },
   { All: 0 }
 );
+
+export const MILLION_LANGUAGE_COUNTS = getMillionLanguageCounts(CATALOG_LANGUAGE_COUNTS);
+export const TOTAL_MILLION_CATALOG = CURATED_SONGS.length + TOTAL_VIRTUAL_SONGS;
+
+export { queryVirtualCatalog };
 
 export const CATALOG_GENRES = Array.from(
   new Set(CURATED_SONGS.flatMap((s) => s.genres || []))

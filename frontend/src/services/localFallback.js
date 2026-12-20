@@ -1,9 +1,11 @@
 import {
   CATALOG_GENRES,
-  CATALOG_LANGUAGE_COUNTS,
   CURATED_SONGS,
-  CURATED_SONG_MAP,
+  MILLION_LANGUAGE_COUNTS,
+  TOTAL_MILLION_CATALOG,
   getMoodProfile,
+  queryVirtualCatalog,
+  resolveSongById,
   scoreSongForUser,
 } from '../data/curatedSongs';
 
@@ -87,7 +89,7 @@ function formatUserResponse(user) {
       preferredLanguages: user.preferences?.preferredLanguages || ['Hindi', 'English'],
       preferredGenres: user.preferences?.preferredGenres || ['Pop', 'Bollywood', 'Lo-fi', 'Indie'],
       saveWebcamSnapshots: Boolean(user.preferences?.saveWebcamSnapshots),
-      theme: user.preferences?.theme || 'dark',
+      theme: user.preferences?.theme || 'snowy',
     },
   };
 }
@@ -102,7 +104,7 @@ function enrichSong(db, song, extra = {}) {
 }
 
 function getSongById(db, songId) {
-  const base = CURATED_SONG_MAP.get(String(songId));
+  const base = resolveSongById(songId);
   return base ? enrichSong(db, base) : null;
 }
 
@@ -134,7 +136,7 @@ function ensureGuestUser(db) {
         preferredLanguages: ['Hindi', 'English', 'Punjabi', 'Haryanvi', 'Marathi', 'Devotional'],
         preferredGenres: ['Pop', 'Bollywood', 'Punjabi', 'Lo-fi', 'Indie'],
         saveWebcamSnapshots: false,
-        theme: 'dark',
+        theme: 'snowy',
       },
     };
     db.users.push(guest);
@@ -467,13 +469,13 @@ export async function handleLocalFallback(config) {
   // --- SONGS & RECOMMENDATIONS ---
   if (method === 'GET' && path === '/songs') {
     const q = (params.get('q') || params.get('search') || '').trim().toLowerCase();
-    const language = params.get('language');
-    const genre = params.get('genre');
-    const mood = params.get('mood');
+    const language = params.get('language') || 'All';
+    const genre = params.get('genre') || 'All';
+    const mood = params.get('mood') || 'All';
     const page = Math.max(1, Number(params.get('page') || 1));
     const limit = Math.min(Math.max(1, Number(params.get('limit') || 60)), 100);
 
-    const filtered = CURATED_SONGS.filter((s) => {
+    const curatedFiltered = CURATED_SONGS.filter((s) => {
       if (!matchesLanguageFilter(s, language)) return false;
       if (genre && genre !== 'All' && !(s.genres || []).some((g) => g.toLowerCase().includes(genre.toLowerCase()))) {
         return false;
@@ -486,22 +488,35 @@ export async function handleLocalFallback(config) {
       return true;
     }).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
 
-    const total = filtered.length;
+    const curatedTotal = curatedFiltered.length;
+    const probeVirtual = queryVirtualCatalog({ q, language, genre, mood, offset: 0, limit: 0 });
+    const total = curatedTotal + probeVirtual.totalVirtual;
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const safePage = Math.min(page, totalPages);
     const start = (safePage - 1) * limit;
-    const songs = filtered
-      .slice(start, start + limit)
-      .map((s) => enrichSong(db, s, { isFavourite: likedSet.has(String(s._id)) }));
+
+    let pageItems = [];
+    if (start < curatedTotal) {
+      pageItems = curatedFiltered.slice(start, start + limit);
+      if (pageItems.length < limit && probeVirtual.totalVirtual > 0) {
+        const vSlice = queryVirtualCatalog({ q, language, genre, mood, offset: 0, limit: limit - pageItems.length });
+        pageItems = [...pageItems, ...vSlice.items];
+      }
+    } else if (probeVirtual.totalVirtual > 0) {
+      const vSlice = queryVirtualCatalog({ q, language, genre, mood, offset: start - curatedTotal, limit });
+      pageItems = vSlice.items;
+    }
+
+    const songs = pageItems.map((s) => enrichSong(db, s, { isFavourite: likedSet.has(String(s._id)) }));
 
     return {
       success: true,
       songs,
       total,
-      totalCatalog: CURATED_SONGS.length,
+      totalCatalog: TOTAL_MILLION_CATALOG,
       page: safePage,
       totalPages,
-      languageCounts: CATALOG_LANGUAGE_COUNTS,
+      languageCounts: MILLION_LANGUAGE_COUNTS,
       genres: CATALOG_GENRES,
     };
   }
@@ -523,7 +538,7 @@ export async function handleLocalFallback(config) {
         if (!feedbackMap.has(id)) feedbackMap.set(id, log.feedback);
       });
 
-    const scored = CURATED_SONGS.filter((s) => {
+    const curatedScored = CURATED_SONGS.filter((s) => {
       if (!matchesLanguageFilter(s, language)) return false;
       if (genre && genre !== 'All' && !(s.genres || []).some((g) => g.toLowerCase().includes(genre.toLowerCase()))) {
         return false;
@@ -536,11 +551,37 @@ export async function handleLocalFallback(config) {
       }))
       .sort((a, b) => b.matchScore - a.matchScore || (b.song.popularity || 0) - (a.song.popularity || 0));
 
-    const total = scored.length;
+    const curatedTotal = curatedScored.length;
+    const probeVirtual = queryVirtualCatalog({ language, genre, mood: 'All', offset: 0, limit: 0 });
+    const total = curatedTotal + probeVirtual.totalVirtual;
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const safePage = Math.min(page, totalPages);
     const start = (safePage - 1) * limit;
-    const songs = scored.slice(start, start + limit).map(({ song, matchScore }) =>
+
+    let pageEntries = [];
+    if (start < curatedTotal) {
+      pageEntries = curatedScored.slice(start, start + limit);
+      if (pageEntries.length < limit && probeVirtual.totalVirtual > 0) {
+        const vSlice = queryVirtualCatalog({ language, genre, mood: 'All', offset: 0, limit: limit - pageEntries.length });
+        pageEntries = [
+          ...pageEntries,
+          ...vSlice.items.map((song) => ({
+            song,
+            matchScore: scoreSongForUser({ song, mood, user, likedSongIds: likedSet, feedbackMap }),
+          })),
+        ];
+      }
+    } else if (probeVirtual.totalVirtual > 0) {
+      const vSlice = queryVirtualCatalog({ language, genre, mood: 'All', offset: start - curatedTotal, limit });
+      pageEntries = vSlice.items
+        .map((song) => ({
+          song,
+          matchScore: scoreSongForUser({ song, mood, user, likedSongIds: likedSet, feedbackMap }),
+        }))
+        .sort((a, b) => b.matchScore - a.matchScore);
+    }
+
+    const songs = pageEntries.map(({ song, matchScore }) =>
       enrichSong(db, song, {
         matchScore,
         isFavourite: likedSet.has(String(song._id)),
@@ -554,10 +595,10 @@ export async function handleLocalFallback(config) {
       profile,
       songs,
       total,
-      totalCatalog: CURATED_SONGS.length,
+      totalCatalog: TOTAL_MILLION_CATALOG,
       page: safePage,
       totalPages,
-      languageCounts: CATALOG_LANGUAGE_COUNTS,
+      languageCounts: MILLION_LANGUAGE_COUNTS,
       genres: CATALOG_GENRES,
     };
   }
@@ -637,7 +678,7 @@ export async function handleLocalFallback(config) {
 
   if (method === 'POST' && path.startsWith('/favourites/')) {
     const songId = path.slice('/favourites/'.length);
-    if (!CURATED_SONG_MAP.has(songId)) throw createHttpError(404, 'Song not found.');
+    if (!resolveSongById(songId)) throw createHttpError(404, 'Song not found.');
 
     const existingIdx = db.favourites.findIndex((f) => f.user === user._id && String(f.song) === songId);
     if (existingIdx !== -1) {

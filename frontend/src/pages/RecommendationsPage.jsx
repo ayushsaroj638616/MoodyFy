@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Disc3, Filter, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Disc3, Download, Filter, RefreshCw, Search, Sparkles } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ALL_MOOD_META, MUSIC_LANGUAGES } from '../constants/moods';
+import { downloadPlaylistBundle } from '../utils/downloadUtils';
 import SongCard from '../components/SongCard';
 import LoadingSpinner from '../components/LoadingSpinner';
 
@@ -161,7 +162,24 @@ export default function RecommendationsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {songs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const name = downloadPlaylistBundle(
+                  { name: `${mood} ${language} Mix (Page ${page})`, moodTag: mood, songs },
+                  'm3u'
+                );
+                if (name) showToast(`Downloaded playlist "${name}"`, 'success');
+              }}
+              className="btn-secondary text-xs sm:text-sm"
+              title="Download this song list as a .m3u playlist"
+            >
+              <Download className="h-4 w-4 text-cyan-400" />
+              Download Mix
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -251,7 +269,7 @@ export default function RecommendationsPage() {
               setSearchText(e.target.value);
               setPage(1);
             }}
-            placeholder="Search 10,850+ songs by title, artist, album, or region..."
+            placeholder="Search 10 Lakh+ (1,010,850+) songs by title, artist, album, or language..."
             className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 pl-10 pr-4 py-2 text-sm outline-none focus:border-violet-500"
           />
         </form>

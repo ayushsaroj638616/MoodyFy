@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
         preferredLanguages: ['Hindi', 'English', 'Punjabi', 'Haryanvi', 'Marathi', 'Devotional'],
         preferredGenres: ['Pop', 'Bollywood', 'Punjabi', 'Lo-fi', 'Indie'],
         saveWebcamSnapshots: false,
-        theme: 'dark',
+        theme: 'snowy',
       };
       localStorage.setItem('moodify_token', 'local_usr_guest_default');
       setUser(fallbackUser);

@@ -1,17 +1,21 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Download,
   Maximize2,
   Music2,
   Pause,
   Play,
+  Shuffle,
   SkipBack,
   SkipForward,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { usePlayer } from '../context/PlayerContext';
+import { usePlayer, SHUFFLE_MODES } from '../context/PlayerContext';
+import { useToast } from '../context/ToastContext';
 import { formatDuration } from '../constants/moods';
+import { downloadSongOffline } from '../utils/downloadUtils';
 
 export default function MiniPlayer() {
   const {
@@ -21,17 +25,22 @@ export default function MiniPlayer() {
     duration,
     volume,
     muted,
+    shuffleMode,
     playbackMode,
     togglePlay,
     playNext,
     playPrevious,
+    cycleShuffleMode,
     seekTo,
     setVolume,
     toggleMute,
   } = usePlayer();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   if (!currentSong) return null;
+
+  const activeShuffleMeta = SHUFFLE_MODES.find((m) => m.id === shuffleMode) || SHUFFLE_MODES[0];
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#0b0d1c]/95 backdrop-blur-2xl px-4 py-2.5 shadow-2xl">
@@ -65,6 +74,24 @@ export default function MiniPlayer() {
 
         <div className="flex flex-col items-center gap-1.5 w-full sm:w-2/4 max-w-xl">
           <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                const nextId = cycleShuffleMode();
+                const meta = SHUFFLE_MODES.find((m) => m.id === nextId);
+                showToast(`Shuffle: ${meta?.label || nextId}`, 'info');
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                shuffleMode !== 'off'
+                  ? 'bg-violet-500/20 text-violet-400'
+                  : 'text-slate-400 hover:text-violet-400'
+              }`}
+              title={`Smart Shuffle: ${activeShuffleMeta.description}`}
+              aria-label="Cycle smart shuffle mode"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{activeShuffleMeta.label}</span>
+            </button>
             <button
               type="button"
               onClick={playPrevious}
@@ -128,6 +155,18 @@ export default function MiniPlayer() {
             className="w-24 h-1.5 accent-violet-500 cursor-pointer"
             aria-label="Volume"
           />
+          <button
+            type="button"
+            onClick={() => {
+              const name = downloadSongOffline(currentSong);
+              if (name) showToast(`Downloaded "${name}"`, 'success');
+            }}
+            className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-cyan-400"
+            title="Download track (.wav)"
+            aria-label="Download current song"
+          >
+            <Download className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={() => navigate('/player')}

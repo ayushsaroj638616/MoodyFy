@@ -10,7 +10,7 @@ export default function AppLayout() {
   const { currentSong } = usePlayer();
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-[#070812] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex bg-slate-50 dark:bg-[#070812] [.snowy_&]:bg-transparent text-slate-900 dark:text-slate-100">
       <Sidebar mobileOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0">

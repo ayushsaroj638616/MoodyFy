@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext';
 import { PlayerProvider } from './context/PlayerContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
+import SnowfallOverlay from './components/SnowfallOverlay';
 
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -28,6 +29,7 @@ export default function App() {
         <AuthProvider>
           <PlayerProvider>
             <BrowserRouter>
+              <SnowfallOverlay />
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<Navigate to="/dashboard" replace />} />
