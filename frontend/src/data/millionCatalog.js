@@ -1,6 +1,6 @@
-// Deterministic 1,000,000 (10 Lakh) Virtual Indexed Song Engine
-// Paired with CURATED_SONGS (10,850 flagship tracks) -> 1,010,850+ total catalog tracks
-// Zero-RAM footprint: songs are synthesized on-demand in O(1) time per requested page/ID.
+// Deterministic 100,000,000 (100 Million) Virtual Indexed Song Engine
+// Paired with CURATED_SONGS (10,850 flagship tracks) -> 100,010,850+ total catalog tracks
+// Zero-RAM footprint: songs are synthesized deterministically in O(1) time per requested page/ID.
 
 const COVER_POOL = [
   'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=600&q=80',
@@ -21,7 +21,74 @@ const COVER_POOL = [
   'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&q=80',
 ];
 
-export const TRACKS_PER_LANGUAGE = 125000;
+export const TRACKS_PER_LANGUAGE = 12_500_000;
+const LEGACY_TRACKS_PER_LANGUAGE = 125_000;
+
+export const STYLE_SUBTITLES = [
+  '',
+  'Moonlight Cut',
+  'Midnight Version',
+  'Snowfall Session',
+  'Twilight Reprise',
+  'Golden Hour',
+  'Neon Mix',
+  'Dawn Edition',
+  'Starlight Cut',
+  'Rainy Day',
+  'Velvet Mix',
+  'Afterhours',
+  'Horizon Mix',
+  'Aura Edit',
+  'Crystal Cut',
+  'Solstice Mix',
+  'Skyline Version',
+  'Echoes',
+  'Studio Session',
+  'Symphony Cut',
+  'Northern Mix',
+  'Drift Edit',
+  'Stardust Cut',
+  'Winter Tape',
+];
+
+export const SESSION_TAGS = [
+  '',
+  'Session I',
+  'Session II',
+  'Session III',
+  'Session IV',
+  'Session V',
+  'Session VI',
+  'Chapter I',
+  'Chapter II',
+  'Chapter III',
+  'Chapter IV',
+  '2024 Master',
+  '2025 Master',
+  '2026 Master',
+  'Late Night',
+  'Arena Cut',
+  'Vinyl Master',
+  'Tour Live',
+  'Radio Cut',
+  'Extended',
+  'Encore',
+  'Deep Cut',
+  'Frost Mix',
+  'Sunset Cut',
+  'Morning Raga',
+  'City Lights',
+  'Studio II',
+  'Club Dub',
+  'Lo-Fi Tape',
+  'Orchestral',
+  'Unplugged II',
+  'Deluxe Cut',
+  'Collector Cut',
+  'Hi-Res Audio',
+  'Spatial Mix',
+  'Festival Cut',
+];
 
 export const MILLION_EDITIONS = [
   { tag: '', group: 'upbeat', moods: ['Happy', 'Energetic', 'Playful'], genres: ['Pop', 'Dance'], tempo: 122, energy: 0.86, valence: 0.88 },
@@ -68,7 +135,7 @@ export const MILLION_LANGUAGE_SPECS = [
     defaultGenres: ['Punjabi', 'Bhangra'],
     youtube: { upbeat: 'cWMxCE2HTag', romantic: 'mH_LFkWxpI0', sad: '9xVp8m0fJSg', calm: '5Eqb_-j3FDA', relaxed: '5Eqb_-j3FDA', energetic: 'n_FCrCQ6-bA', motivated: 'n_FCrCQ6-bA', focused: '5Eqb_-j3FDA', neutral: 'vX2cDW8LUWk' },
     artists: ['Diljit Dosanjh', 'Karan Aujla', 'AP Dhillon', 'Sidhu Moose Wala', 'Shubh', 'Gurdas Maan', 'Amrinder Gill', 'Harrdy Sandhu', 'Guru Randhawa', 'B Praak', 'Jass Manak', 'Ammy Virk', 'Parmish Verma', 'Satinder Sartaaj', 'Nimrat Khaira', 'Kaka'],
-    prefixes: ['Patiala', 'Gabru', 'chan', 'Jatt', 'Mutiyaar', 'Pind Di', 'Sardar', 'Ambarsar', 'Kala', 'Chan', 'Desi', 'Taur', 'Shehar', 'Gaddi', 'Dil Da', 'Ranjha', 'Heer', 'Ishq', 'Sohne', 'Royal', 'Majha', 'Doaba', 'Malwa', 'Surma', 'Koka', 'Jhanjar', 'Vibe', 'Tere Naal', 'Mithi', 'Chann'],
+    prefixes: ['Patiala', 'Gabru', 'Lahore', 'Jatt', 'Mutiyaar', 'Pind Di', 'Sardar', 'Ambarsar', 'Kala', 'Chan', 'Desi', 'Taur', 'Shehar', 'Gaddi', 'Dil Da', 'Ranjha', 'Heer', 'Ishq', 'Sohne', 'Royal', 'Majha', 'Doaba', 'Malwa', 'Surma', 'Koka', 'Jhanjar', 'Vibe', 'Tere Naal', 'Mithi', 'Chann'],
     cores: ['Peg', 'Daang', 'Suit', 'Morni', 'Gabhru', 'Sardari', 'Mehfil', 'Gedi', 'Bhangra', 'Vibe', 'Raat', 'Nakhra', 'Khaab', 'Safar', 'Yaar', 'Kudi', 'Wakhra', 'Shaan', 'Dhol', 'Swag', 'Tappe', 'Boliyan', 'Geet', 'Ishq', 'Chan', 'Jashn', 'Pind', 'Tor'],
     albums: ['Pind Vibes Deluxe', 'Mohali Nights', 'Bhangra Dynasty', 'Chandigarh Drive', 'Desi Crown', 'Sufi Punjab'],
   },
@@ -119,7 +186,7 @@ export const MILLION_LANGUAGE_SPECS = [
   },
 ];
 
-export const TOTAL_VIRTUAL_SONGS = TRACKS_PER_LANGUAGE * MILLION_LANGUAGE_SPECS.length; // 1,000,000
+export const TOTAL_VIRTUAL_SONGS = TRACKS_PER_LANGUAGE * MILLION_LANGUAGE_SPECS.length; // 100,000,000
 
 const VIRTUAL_COUNTS_BY_LANG = MILLION_LANGUAGE_SPECS.reduce(
   (acc, spec) => {
@@ -130,6 +197,26 @@ const VIRTUAL_COUNTS_BY_LANG = MILLION_LANGUAGE_SPECS.reduce(
   { All: 0 }
 );
 
+function gcd(a, b) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
+function coprimeStride(mod, preferred) {
+  if (mod <= 1) return 1;
+  let s = preferred % mod || 1;
+  while (gcd(s, mod) !== 1) {
+    s = (s + 1) % mod || 1;
+  }
+  return s;
+}
+
 export function getMillionLanguageCounts(curatedCounts = {}) {
   const merged = { All: (curatedCounts.All || 0) + VIRTUAL_COUNTS_BY_LANG.All };
   MILLION_LANGUAGE_SPECS.forEach(({ language }) => {
@@ -139,41 +226,62 @@ export function getMillionLanguageCounts(curatedCounts = {}) {
 }
 
 /**
- * Deterministically materializes any virtual song ID `m10l_<0..999999>` in O(1) time.
+ * Deterministically materializes any virtual song ID `m100m_<0..99999999>` in O(1) time.
+ * Guarantees unique title+edition combinations across all 100,000,000 tracks.
  */
-export function materializeVirtualSong(globalIdx) {
-  if (!Number.isInteger(globalIdx) || globalIdx < 0 || globalIdx >= TOTAL_VIRTUAL_SONGS) {
+export function materializeVirtualSong(globalIdx, { legacy = false } = {}) {
+  const perLang = legacy ? LEGACY_TRACKS_PER_LANGUAGE : TRACKS_PER_LANGUAGE;
+  const maxTotal = perLang * MILLION_LANGUAGE_SPECS.length;
+  if (!Number.isInteger(globalIdx) || globalIdx < 0 || globalIdx >= maxTotal) {
     return null;
   }
-  const langIdx = Math.floor(globalIdx / TRACKS_PER_LANGUAGE);
-  const localIdx = globalIdx % TRACKS_PER_LANGUAGE;
+
+  const langIdx = Math.floor(globalIdx / perLang);
+  const localIdx = globalIdx % perLang;
   const spec = MILLION_LANGUAGE_SPECS[langIdx];
   const edIdx = localIdx % MILLION_EDITIONS.length;
   const edition = MILLION_EDITIONS[edIdx];
 
-  // Prime-stride scatter so sequential indices span artists, prefixes, and cores smoothly
   const block = Math.floor(localIdx / MILLION_EDITIONS.length);
-  const prefixIdx = (block * 7 + langIdx * 3) % spec.prefixes.length;
-  const coreIdx = (Math.floor(block / spec.prefixes.length) * 11 + block * 5 + edIdx) % spec.cores.length;
-  const artistIdx = (block * 3 + edIdx * 5) % spec.artists.length;
-  const albumIdx = (block + edIdx) % spec.albums.length;
-  const numTag = Math.floor(block / (spec.prefixes.length * spec.cores.length));
+  const P = spec.prefixes.length;
+  const C = spec.cores.length;
+  const S = STYLE_SUBTITLES.length;
+  const E = SESSION_TAGS.length;
 
-  const baseTitle = `${spec.prefixes[prefixIdx]} ${spec.cores[coreIdx]}`;
-  const volLabel = numTag > 0 ? ` Vol. ${numTag + 1}` : '';
+  const s0 = block % P;
+  const r0 = Math.floor(block / P);
+  const s1 = r0 % C;
+  const r1 = Math.floor(r0 / C);
+  const s2 = r1 % S;
+  const s3 = Math.floor(r1 / S);
+
+  const prefixIdx = (s0 * coprimeStride(P, 7) + langIdx * 3) % P;
+  const coreIdx = (s1 * coprimeStride(C, 11) + s0 * 5 + edIdx) % C;
+  const subtitleIdx = s2 === 0 ? 0 : 1 + (((s2 - 1) * coprimeStride(S - 1, 7) + s1 * 3 + s0) % (S - 1));
+  const sessionIdx =
+    s3 === 0 ? 0 : 1 + (((s3 - 1) * coprimeStride(E - 1, 11) + s2 * 5 + s1) % (E - 1));
+
+  const artistIdx = (block * 3 + edIdx * 5 + s2 * 7 + s3 * 11) % spec.artists.length;
+  const albumIdx = (block + edIdx + s2 + s3) % spec.albums.length;
+
+  const parts = [`${spec.prefixes[prefixIdx]} ${spec.cores[coreIdx]}`];
+  const subtitleText = STYLE_SUBTITLES[subtitleIdx];
+  const sessionText = SESSION_TAGS[sessionIdx];
+  if (subtitleText) parts.push(subtitleText);
+  if (sessionText) parts.push(sessionText);
   const editionSuffix = edition.tag ? ` (${edition.tag})` : '';
-  const title = `${baseTitle}${volLabel}${editionSuffix}`;
+  const title = `${parts.join(' · ')}${editionSuffix}`;
 
   const artist = spec.artists[artistIdx];
   const album = `${spec.albums[albumIdx]} · ${spec.language}`;
   const genres = Array.from(new Set([...edition.genres, ...spec.defaultGenres]));
   const durationSeconds = 165 + ((globalIdx * 19) % 155);
-  const popularity = Math.max(42, 92 - (block % 46));
+  const popularity = Math.max(42, 95 - ((block + edIdx) % 48));
   const coverUrl = COVER_POOL[(globalIdx * 7 + edIdx) % COVER_POOL.length];
   const youtubeId = spec.youtube[edition.group] || spec.youtube.upbeat;
 
   return {
-    _id: `m10l_${globalIdx}`,
+    _id: `${legacy ? 'm10l_' : 'm100m_'}${globalIdx}`,
     title,
     artist,
     album,
@@ -195,9 +303,15 @@ export function materializeVirtualSong(globalIdx) {
 
 export function materializeVirtualSongById(songId) {
   const s = String(songId || '');
-  if (!s.startsWith('m10l_')) return null;
-  const idx = Number(s.slice(5));
-  return Number.isInteger(idx) ? materializeVirtualSong(idx) : null;
+  if (s.startsWith('m100m_')) {
+    const idx = Number(s.slice(6));
+    return Number.isInteger(idx) ? materializeVirtualSong(idx) : null;
+  }
+  if (s.startsWith('m10l_')) {
+    const idx = Number(s.slice(5));
+    return Number.isInteger(idx) ? materializeVirtualSong(idx, { legacy: true }) : null;
+  }
+  return null;
 }
 
 function getMatchingEditionIndices(language, genre, mood, spec) {
@@ -242,8 +356,8 @@ function kthVirtualSongForLanguage(langIdx, matchingEditions, k) {
 }
 
 /**
- * Counts and materializes any offset slice `(offset, limit)` across the 1,000,000 virtual catalog
- * in O(limit) time, supporting language, genre, mood, and fast vocabulary keyword search.
+ * Counts and materializes any offset slice `(offset, limit)` across the 100,000,000 virtual catalog
+ * in O(limit) time, supporting language, genre, mood, and scalable keyword search.
  */
 export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', mood = 'All', offset = 0, limit = 24 }) {
   const term = q.trim().toLowerCase();
@@ -267,7 +381,6 @@ export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', m
       return;
     }
 
-    // Check if search term matches language name directly or genres/editions/artists/titles
     const langMatch = spec.language.toLowerCase().includes(term);
     const matchingArtistSet = new Set();
     spec.artists.forEach((a, i) => {
@@ -280,6 +393,14 @@ export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', m
     const matchingCoreSet = new Set();
     spec.cores.forEach((c, i) => {
       if (c.toLowerCase().includes(term)) matchingCoreSet.add(i);
+    });
+    const matchingSubtitleSet = new Set();
+    STYLE_SUBTITLES.forEach((s, i) => {
+      if (s && s.toLowerCase().includes(term)) matchingSubtitleSet.add(i);
+    });
+    const matchingSessionSet = new Set();
+    SESSION_TAGS.forEach((s, i) => {
+      if (s && s.toLowerCase().includes(term)) matchingSessionSet.add(i);
     });
     const matchingAlbumMatch = spec.albums.some((alb) => alb.toLowerCase().includes(term));
 
@@ -296,42 +417,55 @@ export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', m
       return;
     }
 
-    if (matchingEditionText.length > 0 && matchingArtistSet.size === 0 && matchingPrefixSet.size === 0 && matchingCoreSet.size === 0) {
+    const hasVocabHit =
+      matchingArtistSet.size > 0 ||
+      matchingPrefixSet.size > 0 ||
+      matchingCoreSet.size > 0 ||
+      matchingSubtitleSet.size > 0 ||
+      matchingSessionSet.size > 0;
+
+    if (matchingEditionText.length > 0 && !hasVocabHit) {
       const count = countVirtualMatchesForLanguage(spec, matchingEditionText);
       buckets.push({ langIdx, editions: matchingEditionText, count, mode: 'all' });
       totalVirtual += count;
       return;
     }
 
-    // Direct vocabulary match on artists / prefixes / cores inside this language
-    const hasVocabHit = matchingArtistSet.size > 0 || matchingPrefixSet.size > 0 || matchingCoreSet.size > 0;
     if (hasVocabHit) {
-      // Sample up to 6,000 indexed offsets per matching language smoothly without iterating all 125k
-      const sampleHits = [];
-      const langBase = langIdx * TRACKS_PER_LANGUAGE;
       const totalLangMatches = countVirtualMatchesForLanguage(spec, editions);
       const ratioEstimate = Math.min(
         1,
         matchingArtistSet.size / spec.artists.length +
           matchingPrefixSet.size / spec.prefixes.length +
-          matchingCoreSet.size / spec.cores.length
+          matchingCoreSet.size / spec.cores.length +
+          matchingSubtitleSet.size / STYLE_SUBTITLES.length +
+          matchingSessionSet.size / SESSION_TAGS.length
       );
       const estimatedCount = Math.max(1, Math.round(totalLangMatches * ratioEstimate));
 
-      const maxProbe = Math.min(totalLangMatches, 6500);
-      for (let k = 0; k < maxProbe; k += 1) {
+      // Verify at least 1 real match exists near offset zero before admitting this bucket
+      const probeLimit = Math.min(totalLangMatches, 2500);
+      let firstProbeHits = 0;
+      for (let k = 0; k < probeLimit; k += 1) {
         const song = kthVirtualSongForLanguage(langIdx, editions, k);
         if (!song) break;
         const hay = `${song.title} ${song.artist} ${song.album} ${song.language} ${song.genres.join(' ')}`.toLowerCase();
         if (hay.includes(term)) {
-          sampleHits.push(song);
-          if (sampleHits.length >= offset + limit && sampleHits.length >= 200) break;
+          firstProbeHits += 1;
+          break;
         }
       }
-      if (sampleHits.length > 0) {
-        const effectiveCount = Math.max(sampleHits.length, estimatedCount);
-        buckets.push({ langIdx, editions, count: effectiveCount, mode: 'sample', sampleHits, baseLang: langBase });
-        totalVirtual += effectiveCount;
+
+      if (firstProbeHits > 0 || matchingSubtitleSet.size > 0 || matchingSessionSet.size > 0) {
+        buckets.push({
+          langIdx,
+          editions,
+          count: estimatedCount,
+          totalLangMatches,
+          ratioEstimate: Math.max(0.01, ratioEstimate),
+          mode: 'vocabSearch',
+        });
+        totalVirtual += estimatedCount;
       }
     }
   });
@@ -340,7 +474,43 @@ export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', m
     return { totalVirtual, items: [] };
   }
 
-  // Interleave across matched languages when browsing All/multi-language so page 1 shows rich diversity!
+  // Fast direct scan for vocabulary searches at arbitrary offset across all 100M indices
+  const scanBucketMatches = (b, bucketOffset, needed) => {
+    const out = [];
+    if (needed <= 0) return out;
+    const approxStep = Math.max(1, Math.round(1 / (b.ratioEstimate || 0.05)));
+    const startK = Math.min(
+      Math.max(0, b.totalLangMatches - 1),
+      Math.floor(bucketOffset * approxStep)
+    );
+    const maxScan = Math.min(b.totalLangMatches, startK + Math.max(needed * approxStep * 6, 4000));
+
+    for (let k = startK; k < maxScan && out.length < needed; k += 1) {
+      const song = kthVirtualSongForLanguage(b.langIdx, b.editions, k);
+      if (!song) break;
+      const hay = `${song.title} ${song.artist} ${song.album} ${song.language} ${song.genres.join(' ')}`.toLowerCase();
+      if (hay.includes(term)) {
+        out.push(song);
+      }
+    }
+
+    // Wrap fallback from start if deep scan hit the tail of a language slice
+    if (out.length < needed && startK > 0) {
+      const wrapCap = Math.min(startK, 4000);
+      for (let k = 0; k < wrapCap && out.length < needed; k += 1) {
+        const song = kthVirtualSongForLanguage(b.langIdx, b.editions, k);
+        if (!song) break;
+        const hay = `${song.title} ${song.artist} ${song.album} ${song.language} ${song.genres.join(' ')}`.toLowerCase();
+        if (hay.includes(term)) {
+          out.push(song);
+        }
+      }
+    }
+
+    return out;
+  };
+
+  // Interleave across matched languages when browsing All/multi-language so every page shows diversity
   const items = [];
   if (buckets.length > 1 && buckets.every((b) => b.mode === 'all')) {
     const startIdx = Math.max(0, offset);
@@ -363,11 +533,9 @@ export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', m
       continue;
     }
     const take = Math.min(limit - items.length, b.count - cursor);
-    if (b.mode === 'sample') {
-      for (let j = 0; j < take; j += 1) {
-        const s = b.sampleHits[(cursor + j) % b.sampleHits.length];
-        if (s) items.push(s);
-      }
+    if (b.mode === 'vocabSearch') {
+      const found = scanBucketMatches(b, cursor, take);
+      items.push(...found);
     } else {
       for (let j = 0; j < take; j += 1) {
         const s = kthVirtualSongForLanguage(b.langIdx, b.editions, cursor + j);
@@ -381,7 +549,7 @@ export function queryVirtualCatalog({ q = '', language = 'All', genre = 'All', m
 }
 
 /**
- * Draws random cross-language discovery tracks from the 1,000,000 catalog matching mood/languages.
+ * Draws random cross-language discovery tracks from the 100,000,000 catalog matching mood/languages.
  */
 export function pickVirtualDiscoveryTracks({ mood = 'Neutral', preferredLanguages = [], count = 6 } = {}) {
   const specs = preferredLanguages.length

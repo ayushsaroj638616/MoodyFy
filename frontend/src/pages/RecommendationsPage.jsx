@@ -35,6 +35,7 @@ export default function RecommendationsPage() {
   const [songs, setSongs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [jumpPageInput, setJumpPageInput] = useState('');
 
   const loadSongs = useCallback(async () => {
     setLoading(true);
@@ -269,7 +270,7 @@ export default function RecommendationsPage() {
               setSearchText(e.target.value);
               setPage(1);
             }}
-            placeholder="Search 10 Lakh+ (1,010,850+) songs by title, artist, album, or language..."
+            placeholder="Search 100 Million+ (100,010,850+) songs by title, artist, album, or language..."
             className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 pl-10 pr-4 py-2 text-sm outline-none focus:border-violet-500"
           />
         </form>
@@ -377,12 +378,37 @@ export default function RecommendationsPage() {
           {totalPages > 1 && (
             <div className="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Page <span className="font-semibold text-slate-900 dark:text-white">{page}</span> of{' '}
+                Page <span className="font-semibold text-slate-900 dark:text-white">{page.toLocaleString()}</span> of{' '}
                 <span className="font-semibold text-slate-900 dark:text-white">{totalPages.toLocaleString()}</span> ·{' '}
                 {totalMatched.toLocaleString()} tracks matched
               </p>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const parsed = Number(jumpPageInput);
+                    if (Number.isFinite(parsed) && parsed >= 1) {
+                      goToPage(Math.floor(parsed));
+                      setJumpPageInput('');
+                    }
+                  }}
+                  className="flex items-center gap-1"
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    max={totalPages}
+                    value={jumpPageInput}
+                    onChange={(e) => setJumpPageInput(e.target.value)}
+                    placeholder="Page #"
+                    aria-label="Jump to page number"
+                    className="w-24 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-white/5 px-2.5 py-1.5 text-xs outline-none focus:border-violet-500"
+                  />
+                  <button type="submit" className="btn-secondary py-1.5 px-2.5 text-xs">
+                    Go
+                  </button>
+                </form>
                 <button
                   type="button"
                   onClick={() => goToPage(1)}

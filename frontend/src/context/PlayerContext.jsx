@@ -17,7 +17,7 @@ export const SHUFFLE_MODES = [
   { id: 'off', label: 'Linear', description: 'Original queue order' },
   { id: 'smart', label: 'Smart Bag', description: 'Zero-repeat Fisher-Yates + artist/language spread' },
   { id: 'harmonic', label: 'Harmonic BPM', description: 'Smooth tempo & energy flow transitions' },
-  { id: 'discovery', label: '10L+ Discovery', description: 'Endless cross-language mix from 10 Lakh+ songs' },
+  { id: 'discovery', label: '100M+ Discovery', description: 'Endless cross-language mix from 100 Million+ songs' },
 ];
 
 const MOOD_CHORDS = {
@@ -420,7 +420,7 @@ export function PlayerProvider({ children }) {
       }
     }
 
-    // Discovery mode: weave fresh tracks from the 10 Lakh+ catalog automatically!
+    // Discovery mode: weave fresh tracks from the 100 Million+ catalog automatically!
     if (shuffleMode === 'discovery') {
       const discoveries = pickVirtualDiscoveryTracks({
         mood: user?.currentMood || currentSong?.moodTags?.[0] || 'Neutral',

@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: 'Intelligent Music Engine',
-    desc: 'Maps mood, tempo, energy, language (Hindi, English, Punjabi, Haryanvi, Marathi, Devotional, Regional, Instrumental) and your feedback across 10 Lakh+ (1,010,850+) tracks.',
+    desc: 'Maps mood, tempo, energy, language (Hindi, English, Punjabi, Haryanvi, Marathi, Devotional, Regional, Instrumental) and your feedback across 100 Million+ (100,010,850+) tracks.',
   },
   {
     icon: Disc3,
@@ -119,7 +119,7 @@ export default function LandingPage() {
 
             <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
               Moodify combines real-time facial expression estimation with an intelligent multi-factor recommendation
-              engine. Scan your expression via webcam or pick a mood manually to unlock 10 Lakh+ (1,010,850+) tracks
+              engine. Scan your expression via webcam or pick a mood manually to unlock 100 Million+ (100,010,850+) tracks
               across Hindi, English, Punjabi, Haryanvi, Marathi, Devotional, Regional, and Instrumental soundtracks.
             </p>
 
@@ -134,7 +134,7 @@ export default function LandingPage() {
               </Link>
               <Link to="/recommendations" className="btn-secondary px-6 py-3 text-base">
                 <Music className="h-5 w-5" />
-                Browse 10 Lakh+ Songs
+                Browse 100M+ Songs
               </Link>
             </div>
 
