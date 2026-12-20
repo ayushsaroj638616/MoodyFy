@@ -3,8 +3,10 @@ import {
   CURATED_SONGS,
   MILLION_LANGUAGE_COUNTS,
   TOTAL_MILLION_CATALOG,
+  buildMatchReason,
   getMoodProfile,
   queryVirtualCatalog,
+  rankSongsWithDiversity,
   resolveSongById,
   scoreSongForUser,
 } from '../data/curatedSongs';
@@ -195,23 +197,77 @@ function normalizePath(url = '') {
   return clean.startsWith('/') ? clean : `/${clean}`;
 }
 
-function buildRecommendationsForMood(db, mood, user, limit = 8) {
+function buildUserAffinityProfile(db, user) {
+  const artistScores = {};
+  const genreScores = {};
+  const addWeight = (song, delta) => {
+    if (!song) return;
+    const primaryArtist = String(song.artist || '').split(',')[0].trim().toLowerCase();
+    if (primaryArtist) artistScores[primaryArtist] = (artistScores[primaryArtist] || 0) + delta;
+    (song.genres || []).forEach((g) => {
+      const k = g.toLowerCase();
+      genreScores[k] = (genreScores[k] || 0) + delta * 0.6;
+    });
+  };
+
+  db.favourites
+    .filter((f) => f.user === user._id && f.liked)
+    .forEach((f) => addWeight(resolveSongById(f.song), 2.5));
+
+  db.listeningHistory
+    .filter((h) => h.user === user._id)
+    .slice(0, 25)
+    .forEach((h) => addWeight(resolveSongById(h.song), 1.2));
+
+  db.recommendationLogs
+    .filter((r) => r.user === user._id)
+    .forEach((r) => {
+      const s = resolveSongById(r.song);
+      if (r.feedback === 'like') addWeight(s, 3);
+      else if (r.feedback === 'dislike') addWeight(s, -3.5);
+    });
+
+  return { artistScores, genreScores };
+}
+
+function buildRecommendationsForMood(db, mood, user, limit = 8, context = {}) {
+  const { emotionScores = null, biometrics = null, hourOfDay = new Date().getHours() } = context;
   const likedSet = new Set(
     db.favourites.filter((f) => f.user === user._id && f.liked).map((f) => String(f.song))
   );
-  return CURATED_SONGS
-    .map((song) => ({
+  const feedbackMap = new Map();
+  db.recommendationLogs
+    .filter((r) => r.user === user._id && r.feedback !== 'none')
+    .sort((a, b) => new Date(b.recommendedAt) - new Date(a.recommendedAt))
+    .forEach((log) => {
+      const id = String(log.song);
+      if (!feedbackMap.has(id)) feedbackMap.set(id, log.feedback);
+    });
+  const affinityProfile = buildUserAffinityProfile(db, user);
+
+  const scored = CURATED_SONGS.map((song) => ({
+    song,
+    matchScore: scoreSongForUser({
       song,
-      matchScore: scoreSongForUser({ song, mood, user, likedSongIds: likedSet }),
-    }))
-    .sort((a, b) => b.matchScore - a.matchScore || (b.song.popularity || 0) - (a.song.popularity || 0))
-    .slice(0, limit)
-    .map(({ song, matchScore }) =>
-      enrichSong(db, song, {
-        matchScore,
-        isFavourite: likedSet.has(String(song._id)),
-      })
-    );
+      mood,
+      emotionScores,
+      biometrics,
+      hourOfDay,
+      user,
+      likedSongIds: likedSet,
+      feedbackMap,
+      affinityProfile,
+    }),
+  }));
+
+  return rankSongsWithDiversity(scored, limit, 2).map(({ song, matchScore }) =>
+    enrichSong(db, song, {
+      matchScore,
+      matchReason: buildMatchReason({ song, mood, emotionScores, hourOfDay }),
+      isFavourite: likedSet.has(String(song._id)),
+      userFeedback: feedbackMap.get(String(song._id)) || 'none',
+    })
+  );
 }
 
 function populatePlaylist(db, playlist, likedSet) {
@@ -528,6 +584,14 @@ export async function handleLocalFallback(config) {
     const page = Math.max(1, Number(params.get('page') || 1));
     const limit = Math.min(Math.max(1, Number(params.get('limit') || 18)), 100);
     const profile = getMoodProfile(mood);
+    const hourOfDay = new Date().getHours();
+    const affinityProfile = buildUserAffinityProfile(db, user);
+
+    const latestEmotionLog = db.moodHistory.find(
+      (m) => m.user === user._id && m.mood === mood && m.emotionScores
+    );
+    const emotionScores = latestEmotionLog?.emotionScores || null;
+    const biometrics = latestEmotionLog?.biometrics || null;
 
     const feedbackMap = new Map();
     db.recommendationLogs
@@ -538,18 +602,30 @@ export async function handleLocalFallback(config) {
         if (!feedbackMap.has(id)) feedbackMap.set(id, log.feedback);
       });
 
-    const curatedScored = CURATED_SONGS.filter((s) => {
-      if (!matchesLanguageFilter(s, language)) return false;
-      if (genre && genre !== 'All' && !(s.genres || []).some((g) => g.toLowerCase().includes(genre.toLowerCase()))) {
-        return false;
-      }
-      return true;
-    })
-      .map((song) => ({
+    const curatedScored = rankSongsWithDiversity(
+      CURATED_SONGS.filter((s) => {
+        if (!matchesLanguageFilter(s, language)) return false;
+        if (genre && genre !== 'All' && !(s.genres || []).some((g) => g.toLowerCase().includes(genre.toLowerCase()))) {
+          return false;
+        }
+        return true;
+      }).map((song) => ({
         song,
-        matchScore: scoreSongForUser({ song, mood, user, likedSongIds: likedSet, feedbackMap }),
-      }))
-      .sort((a, b) => b.matchScore - a.matchScore || (b.song.popularity || 0) - (a.song.popularity || 0));
+        matchScore: scoreSongForUser({
+          song,
+          mood,
+          emotionScores,
+          biometrics,
+          hourOfDay,
+          user,
+          likedSongIds: likedSet,
+          feedbackMap,
+          affinityProfile,
+        }),
+      })),
+      Math.max(CURATED_SONGS.length, limit),
+      page === 1 ? 2 : 4
+    );
 
     const curatedTotal = curatedScored.length;
     const probeVirtual = queryVirtualCatalog({ language, genre, mood: 'All', offset: 0, limit: 0 });
@@ -567,7 +643,17 @@ export async function handleLocalFallback(config) {
           ...pageEntries,
           ...vSlice.items.map((song) => ({
             song,
-            matchScore: scoreSongForUser({ song, mood, user, likedSongIds: likedSet, feedbackMap }),
+            matchScore: scoreSongForUser({
+              song,
+              mood,
+              emotionScores,
+              biometrics,
+              hourOfDay,
+              user,
+              likedSongIds: likedSet,
+              feedbackMap,
+              affinityProfile,
+            }),
           })),
         ];
       }
@@ -576,7 +662,17 @@ export async function handleLocalFallback(config) {
       pageEntries = vSlice.items
         .map((song) => ({
           song,
-          matchScore: scoreSongForUser({ song, mood, user, likedSongIds: likedSet, feedbackMap }),
+          matchScore: scoreSongForUser({
+            song,
+            mood,
+            emotionScores,
+            biometrics,
+            hourOfDay,
+            user,
+            likedSongIds: likedSet,
+            feedbackMap,
+            affinityProfile,
+          }),
         }))
         .sort((a, b) => b.matchScore - a.matchScore);
     }
@@ -584,6 +680,7 @@ export async function handleLocalFallback(config) {
     const songs = pageEntries.map(({ song, matchScore }) =>
       enrichSong(db, song, {
         matchScore,
+        matchReason: buildMatchReason({ song, mood, emotionScores, hourOfDay }),
         isFavourite: likedSet.has(String(song._id)),
         userFeedback: feedbackMap.get(String(song._id)) || 'none',
       })
@@ -809,7 +906,10 @@ export async function handleLocalFallback(config) {
   if (method === 'POST' && path === '/moods/manual') {
     const { mood: rawMood, note = '' } = parseJsonBody(config.data);
     const formatted = rawMood ? rawMood.charAt(0).toUpperCase() + rawMood.slice(1).toLowerCase() : 'Neutral';
-    const valid = ['Happy', 'Sad', 'Angry', 'Neutral', 'Surprise', 'Fear', 'Disgust', 'Romantic', 'Energetic', 'Relaxed', 'Motivated', 'Focused'];
+    const valid = [
+      'Happy', 'Excited', 'Romantic', 'Playful', 'Relaxed', 'Calm', 'Focused', 'Thoughtful',
+      'Motivated', 'Surprise', 'Sad', 'Angry', 'Fear', 'Disgust', 'Neutral',
+    ];
     const mood = valid.includes(formatted) ? formatted : 'Neutral';
     const profile = getMoodProfile(mood);
     const now = new Date().toISOString();
@@ -862,26 +962,18 @@ export async function handleLocalFallback(config) {
             confidence: Number(clientAnalysis.confidence || 0.78),
             emotionScores: clientAnalysis.emotionScores,
             biometrics: clientAnalysis.biometrics || null,
-            modelUsed: clientAnalysis.modelUsed || 'MediaPipe Neural Face Mesh (478 Landmarks)',
-            disclaimer:
-              clientAnalysis.disclaimer ||
-              'Analyzed locally on-device using real-time facial landmarks and 52 expression blendshapes.',
+            hourOfDay: typeof clientAnalysis.hourOfDay === 'number' ? clientAnalysis.hourOfDay : new Date().getHours(),
+            modelUsed: clientAnalysis.modelUsed || 'MediaPipe Face Mesh',
           }
         : {
             ...(await estimateEmotionFromFormData(config.data)),
             biometrics: null,
-            modelUsed: 'Browser Heuristic Engine (Local Studio)',
-            disclaimer: 'Facial expression analysis ran locally without uploading images.',
+            hourOfDay: new Date().getHours(),
+            modelUsed: 'Optical Expression Engine',
           };
 
     const profile = getMoodProfile(detection.mood);
     const now = new Date().toISOString();
-
-    const saveSnapshot =
-      isFormData &&
-      config.data.get('saveSnapshot') === 'true' &&
-      Boolean(user.preferences?.saveWebcamSnapshots);
-    const imageBase64 = saveSnapshot ? String(config.data.get('imageBase64') || '') : '';
 
     user.currentMood = detection.mood;
     user.lastMoodUpdatedAt = now;
@@ -894,14 +986,18 @@ export async function handleLocalFallback(config) {
       emotionScores: detection.emotionScores,
       biometrics: detection.biometrics,
       recommendedGenres: profile.genres,
-      snapshotStored: saveSnapshot,
-      snapshotPreview: imageBase64,
+      snapshotStored: false,
+      snapshotPreview: '',
       createdAt: now,
     };
     db.moodHistory.unshift(historyEntry);
     saveDb(db);
 
-    const recommendations = buildRecommendationsForMood(db, detection.mood, user, 8);
+    const recommendations = buildRecommendationsForMood(db, detection.mood, user, 8, {
+      emotionScores: detection.emotionScores,
+      biometrics: detection.biometrics,
+      hourOfDay: detection.hourOfDay,
+    });
     return {
       success: true,
       mood: detection.mood,
@@ -910,9 +1006,8 @@ export async function handleLocalFallback(config) {
       emotions: detection.emotionScores,
       biometrics: detection.biometrics,
       faceDetected: true,
-      imageDiscarded: !saveSnapshot,
+      imageDiscarded: true,
       modelUsed: detection.modelUsed,
-      disclaimer: detection.disclaimer,
       profile,
       recommendations,
       historyId: historyEntry._id,

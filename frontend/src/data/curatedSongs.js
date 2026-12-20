@@ -127,6 +127,64 @@ export const MOOD_PROFILE_MAP = {
     gradient: 'from-emerald-600 via-teal-700 to-slate-800',
     color: '#10b981',
   },
+  Excited: {
+    genres: ['Dance', 'EDM', 'Pop', 'Bollywood', 'Workout'],
+    targetTempo: [122, 146],
+    targetEnergy: 0.94,
+    targetValence: 0.92,
+    description: 'Euphoric drops, festival rhythms, and high-voltage celebration anthems.',
+    playlistTitle: 'Euphoric Rush',
+    gradient: 'from-fuchsia-500 via-amber-500 to-pink-500',
+    color: '#d946ef',
+  },
+  Playful: {
+    genres: ['Pop', 'Punjabi', 'Dance', 'Bollywood'],
+    targetTempo: [108, 134],
+    targetEnergy: 0.82,
+    targetValence: 0.89,
+    description: 'Cheeky grooves, infectious hooks, and feel-good upbeat vibes.',
+    playlistTitle: 'Playful Spark',
+    gradient: 'from-pink-500 via-orange-500 to-yellow-500',
+    color: '#f43f5e',
+  },
+  Calm: {
+    genres: ['Calm', 'Ambient', 'Meditation', 'Devotional', 'Soft'],
+    targetTempo: [58, 82],
+    targetEnergy: 0.22,
+    targetValence: 0.58,
+    description: 'Serene acoustics, peaceful chants, and tranquil breathing space.',
+    playlistTitle: 'Serene Horizon',
+    gradient: 'from-sky-500 via-cyan-600 to-teal-700',
+    color: '#0ea5e9',
+  },
+  Thoughtful: {
+    genres: ['Acoustic', 'Indie', 'Instrumental', 'Soft', 'Emotional'],
+    targetTempo: [72, 98],
+    targetEnergy: 0.36,
+    targetValence: 0.44,
+    description: 'Reflective melodies, soulful storytelling, and atmospheric depth.',
+    playlistTitle: 'Midnight Reflections',
+    gradient: 'from-indigo-500 via-slate-600 to-violet-700',
+    color: '#818cf8',
+  },
+};
+
+export const MOOD_NEIGHBORS = {
+  Happy: ['Excited', 'Playful', 'Romantic'],
+  Excited: ['Happy', 'Energetic', 'Motivated', 'Surprise'],
+  Romantic: ['Happy', 'Playful', 'Relaxed', 'Calm'],
+  Playful: ['Happy', 'Excited', 'Romantic', 'Surprise'],
+  Relaxed: ['Calm', 'Neutral', 'Romantic'],
+  Calm: ['Relaxed', 'Focused', 'Angry', 'Fear'],
+  Focused: ['Calm', 'Thoughtful', 'Motivated', 'Relaxed'],
+  Thoughtful: ['Focused', 'Sad', 'Relaxed', 'Calm'],
+  Motivated: ['Energetic', 'Excited', 'Happy', 'Focused'],
+  Surprise: ['Excited', 'Playful', 'Energetic', 'Happy'],
+  Sad: ['Thoughtful', 'Calm', 'Fear', 'Romantic'],
+  Angry: ['Calm', 'Relaxed', 'Focused', 'Motivated'],
+  Fear: ['Calm', 'Relaxed', 'Sad'],
+  Disgust: ['Calm', 'Relaxed', 'Focused'],
+  Neutral: ['Relaxed', 'Calm', 'Focused'],
 };
 
 export function getMoodProfile(mood) {
@@ -973,46 +1031,188 @@ export const CATALOG_GENRES = Array.from(
   new Set(CURATED_SONGS.flatMap((s) => s.genres || []))
 ).sort();
 
-export function scoreSongForUser({ song, mood, user, likedSongIds = new Set(), feedbackMap = new Map() }) {
+export function getTimeWindowContext(hourOfDay = new Date().getHours()) {
+  if (hourOfDay >= 5 && hourOfDay < 12) {
+    return { label: 'Morning boost', preferredGenres: ['Acoustic', 'Devotional', 'Pop', 'Classical', 'Soft'], energyBias: 0.62 };
+  }
+  if (hourOfDay >= 12 && hourOfDay < 17) {
+    return { label: 'Afternoon flow', preferredGenres: ['Pop', 'Lo-fi', 'Instrumental', 'Bollywood', 'Punjabi'], energyBias: 0.68 };
+  }
+  if (hourOfDay >= 17 && hourOfDay < 22) {
+    return { label: 'Evening vibe', preferredGenres: ['Romantic', 'Bollywood', 'Dance', 'Punjabi', 'Haryanvi'], energyBias: 0.72 };
+  }
+  return { label: 'Late-night chill', preferredGenres: ['Lo-fi', 'Ambient', 'Chill', 'Emotional', 'Calm'], energyBias: 0.38 };
+}
+
+/**
+ * Multi-signal AI scoring:
+ * 1) Multi-emotion blend vector (primary + secondary + tertiary facial cues)
+ * 2) Biometric arousal/valence + Gaussian tempo curve
+ * 3) Genre & neighbor mood alignment
+ * 4) Circadian time-of-day context
+ * 5) Learned user artist/genre/feedback affinity
+ */
+export function scoreSongForUser({
+  song,
+  mood,
+  emotionScores = null,
+  biometrics = null,
+  hourOfDay = new Date().getHours(),
+  user,
+  likedSongIds = new Set(),
+  feedbackMap = new Map(),
+  affinityProfile = null,
+}) {
   const profile = getMoodProfile(mood);
+  const songMoods = song.moodTags || [];
+  const songGenres = song.genres || [];
+  const neighbors = MOOD_NEIGHBORS[mood] || [];
+
   let score = 0;
 
-  const songMoods = song.moodTags || [];
-  score += songMoods.includes(mood) ? 35 : 8;
+  // 1. Multi-emotion vector blend (or primary + neighbor match)
+  let emotionWeightScore = 0;
+  if (emotionScores && typeof emotionScores === 'object') {
+    const topExpressions = Object.entries(emotionScores)
+      .filter(([, val]) => Number(val) > 0.03)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 3);
 
-  const songGenres = song.genres || [];
-  const genreOverlap = songGenres.filter((g) =>
-    profile.genres.some((pg) => pg.toLowerCase() === g.toLowerCase())
-  ).length;
-  score += Math.min(25, genreOverlap * 12);
+    const totalTopWeight = topExpressions.reduce((sum, [, val]) => sum + Number(val), 0) || 1;
+    topExpressions.forEach(([exprLabel, rawWeight], idx) => {
+      const w = Number(rawWeight) / totalTopWeight;
+      const exprProfile = getMoodProfile(exprLabel);
+      const exprNeighbors = MOOD_NEIGHBORS[exprLabel] || [];
+      const directHit = songMoods.includes(exprLabel) ? 1 : songMoods.some((m) => exprNeighbors.includes(m)) ? 0.58 : 0.16;
+      const gOverlap = songGenres.filter((g) =>
+        exprProfile.genres.some((pg) => pg.toLowerCase() === g.toLowerCase())
+      ).length;
+      const boost = directHit * (idx === 0 ? 34 : 26) + Math.min(18, gOverlap * 9);
+      emotionWeightScore += boost * w;
+    });
+    score += Math.min(54, emotionWeightScore);
+  } else {
+    if (songMoods.includes(mood)) score += 34;
+    else if (songMoods.some((m) => neighbors.includes(m))) score += 21;
+    else score += 7;
 
-  const [minBpm, maxBpm] = profile.targetTempo;
-  const tempo = song.tempo || 100;
-  let tempoScore = 0;
-  if (tempo >= minBpm && tempo <= maxBpm) tempoScore = 7;
-  else {
-    const dist = Math.min(Math.abs(tempo - minBpm), Math.abs(tempo - maxBpm));
-    tempoScore = Math.max(0, 7 - dist / 10);
+    const genreOverlap = songGenres.filter((g) =>
+      profile.genres.some((pg) => pg.toLowerCase() === g.toLowerCase())
+    ).length;
+    score += Math.min(22, genreOverlap * 11);
   }
-  const energyDiff = Math.abs((song.energy ?? 0.5) - profile.targetEnergy);
-  const valenceDiff = Math.abs((song.valence ?? 0.5) - profile.targetValence);
-  score += tempoScore + Math.max(0, 7 * (1 - energyDiff)) + Math.max(0, 6 * (1 - valenceDiff));
 
+  // 2. Biometric arousal/valence + smooth Gaussian BPM affinity
+  const [minBpm, maxBpm] = profile.targetTempo;
+  const centerBpm = (minBpm + maxBpm) / 2;
+  const tempo = song.tempo || 100;
+  const bpmSigma = Math.max(14, (maxBpm - minBpm) / 1.4);
+  const tempoDist = tempo >= minBpm && tempo <= maxBpm ? 0 : Math.min(Math.abs(tempo - minBpm), Math.abs(tempo - maxBpm));
+  const tempoScore =
+    tempoDist === 0
+      ? 9 - Math.abs(tempo - centerBpm) / (bpmSigma * 2.5)
+      : 8.5 * Math.exp(-(tempoDist * tempoDist) / (2 * bpmSigma * bpmSigma));
+
+  const targetEnergy =
+    typeof biometrics?.arousal === 'number' ? profile.targetEnergy * 0.65 + biometrics.arousal * 0.35 : profile.targetEnergy;
+  const targetValence =
+    typeof biometrics?.valence === 'number' ? profile.targetValence * 0.65 + biometrics.valence * 0.35 : profile.targetValence;
+
+  const energyDiff = Math.abs((song.energy ?? 0.5) - targetEnergy);
+  const valenceDiff = Math.abs((song.valence ?? 0.5) - targetValence);
+  score += tempoScore + Math.max(0, 8 * (1 - energyDiff)) + Math.max(0, 7 * (1 - valenceDiff));
+
+  // 3. Language & explicit preference match
   const preferredLangs = user?.preferences?.preferredLanguages || ['Hindi', 'English'];
   if (preferredLangs.includes(song.language)) score += 7;
 
   const favGenres = user?.preferences?.preferredGenres || [];
   if (songGenres.some((g) => favGenres.some((fg) => fg.toLowerCase() === g.toLowerCase()))) score += 5;
 
-  score += ((song.popularity || 75) / 100) * 8;
+  // 4. Circadian time-of-day nudge
+  const timeCtx = getTimeWindowContext(hourOfDay);
+  if (songGenres.some((g) => timeCtx.preferredGenres.some((tg) => tg.toLowerCase() === g.toLowerCase()))) {
+    score += 4;
+  }
+
+  // 5. Learned artist/genre affinity & feedback
+  if (affinityProfile) {
+    const artistKey = String(song.artist || '').toLowerCase();
+    const primaryArtist = artistKey.split(',')[0]?.trim();
+    if (primaryArtist && affinityProfile.artistScores?.[primaryArtist]) {
+      score += Math.max(-10, Math.min(8, affinityProfile.artistScores[primaryArtist]));
+    }
+    songGenres.forEach((g) => {
+      const gKey = g.toLowerCase();
+      if (affinityProfile.genreScores?.[gKey]) {
+        score += Math.max(-6, Math.min(4, affinityProfile.genreScores[gKey]));
+      }
+    });
+  }
+
+  score += ((song.popularity || 75) / 100) * 6;
 
   const songIdStr = String(song._id);
   if (likedSongIds.has(songIdStr)) score += 6;
   if (feedbackMap.has(songIdStr)) {
     const fb = feedbackMap.get(songIdStr);
     if (fb === 'like' || fb === 'up') score += 10;
-    if (fb === 'dislike' || fb === 'down') score -= 28;
+    if (fb === 'dislike' || fb === 'down') score -= 32;
   }
 
   return Math.max(5, Math.min(99, Math.round(score)));
+}
+
+export function buildMatchReason({ song, mood, emotionScores = null, hourOfDay = new Date().getHours() }) {
+  const parts = [];
+  if (emotionScores && typeof emotionScores === 'object') {
+    const topTwo = Object.entries(emotionScores)
+      .filter(([, v]) => Number(v) >= 0.08)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 2)
+      .map(([k]) => k);
+    if (topTwo.length > 1) parts.push(`${topTwo.join(' + ')} blend`);
+    else parts.push(`${mood} fit`);
+  } else {
+    parts.push(`${mood} fit`);
+  }
+  if (song?.tempo) parts.push(`${Math.round(song.tempo)} BPM`);
+  const timeCtx = getTimeWindowContext(hourOfDay);
+  if (
+    (song?.genres || []).some((g) => timeCtx.preferredGenres.some((tg) => tg.toLowerCase() === g.toLowerCase()))
+  ) {
+    parts.push(timeCtx.label);
+  }
+  return parts.join(' • ');
+}
+
+/**
+ * Re-ranks scored recommendations to guarantee artist and language variety near the top.
+ */
+export function rankSongsWithDiversity(scoredEntries = [], limit = 12, maxPerArtist = 2) {
+  const sorted = [...scoredEntries].sort(
+    (a, b) => b.matchScore - a.matchScore || (b.song?.popularity || b.popularity || 0) - (a.song?.popularity || a.popularity || 0)
+  );
+  const picked = [];
+  const deferred = [];
+  const artistCounts = new Map();
+
+  for (const item of sorted) {
+    const s = item.song || item;
+    const primaryArtist = String(s.artist || 'unknown').split(',')[0].trim().toLowerCase();
+    const count = artistCounts.get(primaryArtist) || 0;
+    if (count < maxPerArtist) {
+      picked.push(item);
+      artistCounts.set(primaryArtist, count + 1);
+      if (picked.length >= limit) break;
+    } else {
+      deferred.push(item);
+    }
+  }
+
+  for (const item of deferred) {
+    if (picked.length >= limit) break;
+    picked.push(item);
+  }
+  return picked;
 }

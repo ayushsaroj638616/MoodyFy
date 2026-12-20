@@ -111,6 +111,42 @@ export const ALL_MOOD_META = {
     border: 'border-emerald-400/40',
     accent: '#10b981',
   },
+  Excited: {
+    key: 'Excited',
+    emoji: '🤩',
+    tagline: 'Euphoric drops, festival anthems & high-voltage rhythms',
+    genres: ['Dance', 'EDM', 'Pop'],
+    gradient: 'from-fuchsia-500/25 via-amber-500/15 to-pink-500/20',
+    border: 'border-fuchsia-400/40',
+    accent: '#d946ef',
+  },
+  Playful: {
+    key: 'Playful',
+    emoji: '😏',
+    tagline: 'Cheeky grooves, peppy Punjabi & feel-good party hooks',
+    genres: ['Pop', 'Punjabi', 'Dance'],
+    gradient: 'from-pink-500/25 via-orange-500/15 to-yellow-500/20',
+    border: 'border-pink-400/40',
+    accent: '#f43f5e',
+  },
+  Calm: {
+    key: 'Calm',
+    emoji: '🕊️',
+    tagline: 'Tranquil flutes, devotional chants & serene acoustics',
+    genres: ['Calm', 'Ambient', 'Meditation'],
+    gradient: 'from-sky-500/25 via-cyan-500/15 to-teal-500/20',
+    border: 'border-sky-400/40',
+    accent: '#0ea5e9',
+  },
+  Thoughtful: {
+    key: 'Thoughtful',
+    emoji: '🤔',
+    tagline: 'Reflective indie, poetic lyrics & atmospheric instrumentals',
+    genres: ['Acoustic', 'Indie', 'Instrumental'],
+    gradient: 'from-indigo-500/25 via-slate-500/15 to-violet-500/20',
+    border: 'border-indigo-400/40',
+    accent: '#818cf8',
+  },
 };
 
 export function getMoodMeta(mood) {

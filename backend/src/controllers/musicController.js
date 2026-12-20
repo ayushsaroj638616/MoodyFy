@@ -3,7 +3,7 @@ import FavouriteSong from '../models/FavouriteSong.js';
 import ListeningHistory from '../models/ListeningHistory.js';
 import RecommendationLog from '../models/RecommendationLog.js';
 import Playlist from '../models/Playlist.js';
-import { getMoodProfile, scoreSongForUser } from '../services/recommendationEngine.js';
+import { buildMatchReason, getMoodProfile, scoreSongForUser } from '../services/recommendationEngine.js';
 import { searchYouTubeByMood } from '../services/youtubeService.js';
 
 async function getCatalogStats() {
@@ -114,11 +114,13 @@ export const getRecommendations = async (req, res) => {
     const safePage = Math.min(page, totalPages);
     const start = (safePage - 1) * limit;
 
+    const hourOfDay = new Date().getHours();
     const scoredAll = candidates
       .map((song) => ({
         ...song,
         genre: song.genres?.[0] || 'Music',
-        matchScore: scoreSongForUser({ song, mood, user: req.user, likedSongIds, feedbackMap }),
+        matchScore: scoreSongForUser({ song, mood, hourOfDay, user: req.user, likedSongIds, feedbackMap }),
+        matchReason: buildMatchReason({ song, mood, hourOfDay }),
         isFavourite: likedSongIds.has(song._id.toString()),
         userFeedback: feedbackMap.get(song._id.toString()) || 'none',
       }))

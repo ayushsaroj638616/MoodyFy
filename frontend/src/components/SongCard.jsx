@@ -132,6 +132,11 @@ export default function SongCard({ song, queueList, currentMood, onSongUpdated }
         <div className="min-w-0">
           <h4 className="font-semibold text-sm truncate text-slate-900 dark:text-white">{song.title}</h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{song.artist}</p>
+          {song.matchReason && (
+            <p className="text-[11px] text-violet-500 dark:text-cyan-300/90 truncate mt-0.5 font-medium">
+              {song.matchReason}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 dark:border-white/10">
